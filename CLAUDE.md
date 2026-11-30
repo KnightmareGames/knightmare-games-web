@@ -29,6 +29,7 @@ The Knightmare Games studio site. It shows the studio's games and hosts a press 
   - `GameCard` (the game's shield sits beside its name, never over the art), `Ledger` (fact sheet, press kits only), `Status`.
   - `Trailer` (self-hosted MP4 with a poster) and `Screenshots` (thumbnails that open the full file). A game with a `trailer` or `screenshots` gets those bands on its game page and press kit; band tones alternate by position.
   - `Features`, `Downloads`, `Crest`, `Arms`, `Email`, `Nav`, `Header`, `Footer`, `CopyButton`.
+  - `Analytics` (Google Analytics 4, property "knightmare-games-web", in the root layout). It only loads when the hostname is `knightmare.games`, so local runs and review screenshots aren't counted. There is no cookie banner.
 - `src/app/globals.css`: the whole design system. Its header comment states the rules.
 - `public/`:
   - `assets/img` (site images) and `assets/press/<game>/` (press downloads, zipped at build).
