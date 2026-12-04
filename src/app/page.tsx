@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DISCORD_URL, PRESS_EMAIL, games } from "@/content/games";
+import { DISCORD_URL, PRESS_EMAIL, games, storeLink } from "@/content/games";
 import { Crest } from "@/components/Crest";
 import { Email } from "@/components/Email";
 import { GameArt } from "@/components/GameArt";
@@ -29,7 +29,7 @@ export default function Home() {
             <p className="lede">{featured.shortDescription ?? featured.description[0]}</p>
             <p><Status>{featured.status}</Status></p>
             <div className="btns">
-              <a className="btn btn--primary" href={featured.primaryLink.href} rel="noopener">{featured.primaryLink.label}</a>
+              <a className="btn btn--primary" href={storeLink(featured.primaryLink.href, "home")} rel="noopener">{featured.primaryLink.label}</a>
               <Link className="btn" href={`/games/${featured.slug}/`}>Game page</Link>
             </div>
           </div>

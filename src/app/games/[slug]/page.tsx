@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TINCTURES, games, getGame, pressKitHref } from "@/content/games";
+import { TINCTURES, games, getGame, pressKitHref, storeLink } from "@/content/games";
 import { GameArt } from "@/components/GameArt";
 import { Features } from "@/components/Features";
 import { GameCard } from "@/components/GameCard";
@@ -52,7 +52,7 @@ export default async function GamePage({ params }: Params) {
           <span className="pagehead__facts">{game.tags.slice(1).join(" · ")}</span>
         </p>
         <div className="btns">
-          <a className="btn btn--primary" href={game.primaryLink.href} rel="noopener">{game.primaryLink.label}</a>
+          <a className="btn btn--primary" href={storeLink(game.primaryLink.href, "game_page")} rel="noopener">{game.primaryLink.label}</a>
           <Link className="btn" href={pressKitHref(game)}>Press kit</Link>
         </div>
       </PageHead>

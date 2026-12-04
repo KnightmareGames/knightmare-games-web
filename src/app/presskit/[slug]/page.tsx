@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { notFound } from "next/navigation";
-import { PRESS_EMAIL, SOCIALS, STUDIO_BLURB, TINCTURES, factsAsText, games, getGame } from "@/content/games";
+import { PRESS_EMAIL, SOCIALS, STUDIO_BLURB, TINCTURES, factsAsText, games, getGame, storeLink } from "@/content/games";
 import { GameArt } from "@/components/GameArt";
 import { Band, PageHead } from "@/components/PageHead";
 import { CopyButton } from "@/components/CopyButton";
@@ -80,7 +80,7 @@ export default async function GamePressKit({ params }: Params) {
               </p>
             </div>
           </div>
-          <Ledger facts={game.facts} copyText={factsAsText(game)} />
+          <Ledger facts={game.facts.map((f) => (f.href ? { ...f, href: storeLink(f.href, "press_kit") } : f))} copyText={factsAsText(game)} />
         </div>
       ),
     },
@@ -104,7 +104,7 @@ export default async function GamePressKit({ params }: Params) {
       <Downloads items={game.downloads.map((d) => ({ ...d, detail: withSize(d.detail, d.file) }))} background={game.art.background} />
     ) : (
       <p className="notice">
-        Art for {game.name} is being gathered.{steam && <> Screenshots are on the <a href={steam} rel="noopener">Steam page</a> in the meantime.</>}
+        Art for {game.name} is being gathered.{steam && <> Screenshots are on the <a href={storeLink(steam, "press_kit")} rel="noopener">Steam page</a> in the meantime.</>}
       </p>
     ),
   });
@@ -118,7 +118,7 @@ export default async function GamePressKit({ params }: Params) {
         </p>
         <div className="btns">
           {game.pressZip && <a className="btn btn--primary" href={game.pressZip} download>Download all&nbsp;<span className="nowrap">(ZIP{sizeOf(game.pressZip) ? `, ${sizeOf(game.pressZip)}` : ""})</span></a>}
-          <a className={`btn${game.pressZip ? "" : " btn--primary"}`} href={game.primaryLink.href} rel="noopener">{game.primaryLink.label}</a>
+          <a className={`btn${game.pressZip ? "" : " btn--primary"}`} href={storeLink(game.primaryLink.href, "press_kit")} rel="noopener">{game.primaryLink.label}</a>
         </div>
       </PageHead>
 

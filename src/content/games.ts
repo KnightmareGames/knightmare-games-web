@@ -70,6 +70,12 @@ export type Game = {
 
 const SPARK_STEAM = "https://store.steampowered.com/app/601130/Spark/";
 const CQ_STEAM = "https://store.steampowered.com/app/5297900/Cursor_Quest/";
+
+// Steamworks' UTM Analytics report counts visits and wishlists per tag; `placement` says which page sent them.
+export function storeLink(href: string, placement: "home" | "game_page" | "press_kit"): string {
+  if (!href.startsWith("https://store.steampowered.com/app/")) return href;
+  return `${href}?utm_source=knightmare.games&utm_medium=website&utm_campaign=${placement}`;
+}
 const LC4A_SITE = "https://www.lc4a.com/";
 
 const CQ_PRESS = "/assets/press/cursor-quest";
