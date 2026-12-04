@@ -64,6 +64,8 @@ export type Game = {
   downloads?: Download[];
   /** A zip in public/assets/press/, built from the folder of the same name. */
   pressZip?: string;
+  /** Its band on the home page can be broken with the game's sword (`SwordPlay`). */
+  swordPlay?: boolean;
 };
 
 const SPARK_STEAM = "https://store.steampowered.com/app/601130/Spark/";
@@ -153,6 +155,7 @@ export const games: Game[] = [
       { label: "Hero art, no logo", detail: "PNG, 3840 × 1240", preview: `${CQ_IMG}/hero.webp`, file: `${CQ_PRESS}/hero-3840x1240.png` },
     ],
     pressZip: "/assets/press/cursor-quest.zip",
+    swordPlay: true,
   },
   {
     slug: "spark",

@@ -6,6 +6,7 @@ import { GameArt } from "@/components/GameArt";
 import { GameCard } from "@/components/GameCard";
 import { Band, PageHead } from "@/components/PageHead";
 import { Status } from "@/components/Status";
+import { SwordPlay } from "@/components/SwordPlay";
 import { Trailer } from "@/components/Trailer";
 
 export default function Home() {
@@ -33,6 +34,7 @@ export default function Home() {
             </div>
           </div>
         </div>
+        {featured.swordPlay && <SwordPlay />}
       </Band>
 
       <Band title="More games">
