@@ -9,7 +9,7 @@ const PLAYABLE = "(prefers-reduced-motion: no-preference)";
 // What the sword can break inside the section it is placed in.
 const TEXT = "h2, .lede";
 const BOXES = ".btn, .status, .trailer__video";
-const CLICKABLE = "a, button, .swordplay__planted";
+const CLICKABLE = "a, button, video, .swordplay__planted";
 
 // The numbers below are the game's own (gearSwing.ts, blades.ts, MELEE, the worn sword), in its arrow units.
 const HAND = { x: 11 * CURSOR_SCALE, y: 13.233 * CURSOR_SCALE };
@@ -494,6 +494,7 @@ export function SwordPlay() {
       const over = e.pointerType === "mouse" && e.target instanceof Element && e.target.closest(CLICKABLE);
       hero.classList.toggle("is-pointer", Boolean(over));
     };
+    const video = scope.querySelector("video");
     const wake = () => {
       live = true;
       seat();
@@ -503,6 +504,9 @@ export function SwordPlay() {
     };
     const enter = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      // Chrome's overflow button keeps the system cursor and can't be styled, so its menu is emptied to hide it.
+      video?.setAttribute("controlslist", "nodownload noplaybackrate noremoteplayback");
+      video?.setAttribute("disablepictureinpicture", "");
       point(e);
       measure();
       swing.reset();
@@ -575,6 +579,8 @@ export function SwordPlay() {
         for (const part of parts) part.parentNode?.removeChild(part);
       }
       fx.replaceChildren();
+      video?.removeAttribute("controlslist");
+      video?.removeAttribute("disablepictureinpicture");
       root.classList.remove("is-live", "is-armed");
       scope.classList.remove("is-swordplay-live", "is-swordplay-armed");
     };
