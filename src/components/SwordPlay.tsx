@@ -17,11 +17,22 @@ const SWORD = { len: 68, gravity: 1250, damp: 2.6, orbit: 26 * CURSOR_SCALE, gri
 const BLADE = { from: 46 * CURSOR_SCALE, to: 61.94 * CURSOR_SCALE + 10, radius: 6.02 * CURSOR_SCALE };
 const STRIKE = { speed: 850, innerShare: 0.5, cooldownMs: 320, damage: 30, critChance: 0.05, critDamage: 1.5 };
 const RESPAWN_MS = 2600;
+// The game's pick-up (pickupFlight.ts): the piece hops off the ground, hangs a beat, and is thrown home. Here home is the hand.
+const PICKUP = { hopMs: 160, hop: 30, grow: 1.6, squash: 0.25, hangMs: 60, flyMs: 360, arc: 0.2 };
+const GAIN = "+1 Worn Sword";
 
 const HEAL_MS = 6000;
 const GRAVITY = 1500;
 const MAX_PARTICLES = 400;
 const CLIP_PAD = 12;
+const SWORD_HALF = 82 / 2;
+const SWORD_MIDDLE = SWORD_HALF - SWORD.grip;
+// Where the sword stands in the planted drawing, as a share of its box.
+const PLANTED_SWORD = { x: 0.48, y: 0.44 };
+// Under half the strike speed, which is all the blade's inner end needs, so the sword swings into the hand without hitting anything.
+const ARRIVAL_SWING = 250;
+const SPARKS = ["var(--or)", "#f5a03c", "var(--argent)"];
+const DIRT = ["#8d6242", "#684931", "var(--sable)"];
 
 type Box = { left: number; top: number; right: number; bottom: number };
 type Vec = { x: number; y: number };
@@ -92,6 +103,7 @@ export function SwordPlay() {
     let last: Pose | null = null;
     let live = false;
     let armed = false;
+    let flight: { at: number; from: Vec } | null = null;
     let jumped = false;
     let onScreen = true;
     let frame = 0;
@@ -194,6 +206,29 @@ export function SwordPlay() {
       img.alt = "";
       img.style.setProperty("--turn", `${rand(0, 360)}deg`);
       burst(img, "swordplay__star", x, y);
+    };
+    const ring = (x: number, y: number) => burst(document.createElement("i"), "swordplay__ring", x, y);
+    const gain = (x: number, y: number) => {
+      const span = document.createElement("span");
+      const icon = new Image();
+      icon.src = `${ART}/sword.webp`;
+      icon.alt = "";
+      span.append(icon, GAIN);
+      burst(span, "swordplay__gain", x, y);
+    };
+    const scatter = (x: number, y: number, colors: string[], count: number, velocity: () => Vec, life: () => number) => {
+      for (let i = 0; i < count; i++) {
+        const chip = document.createElement("i");
+        const size = rand(6, 12);
+        chip.className = "swordplay__chip";
+        chip.style.left = `${x - size / 2}px`;
+        chip.style.top = `${y - size / 2}px`;
+        chip.style.width = chip.style.height = `${size}px`;
+        chip.style.background = colors[i % colors.length];
+        chip.style.clipPath = `polygon(${rand(0, 40)}% 0, 100% ${rand(20, 70)}%, ${rand(30, 80)}% 100%, 0 ${rand(40, 90)}%)`;
+        const v = velocity();
+        fling(chip, v.x, v.y, rand(-12, 12), life());
+      }
     };
     const damageNumber = (x: number, y: number, amount: number, crit: boolean) => {
       const span = document.createElement("span");
@@ -453,12 +488,68 @@ export function SwordPlay() {
       return { x, y };
     };
 
+    const land = (at: Vec, dir: number) => {
+      flight = null;
+      armed = true;
+      collect();
+      measure();
+      root.classList.remove("is-taking");
+      root.classList.add("is-armed");
+      const hand = { x: at.x + HAND.x, y: at.y + HAND.y };
+      swing.reset();
+      swing.update(hand.x, hand.y, 0, steps);
+      swing.shove(dir * ARRIVAL_SWING, 0);
+      last = null;
+      jumped = false;
+      ring(hand.x, hand.y);
+      gain(clamp(hand.x, 90, scope.clientWidth - 90), Math.max(40, hand.y - 54));
+      flash(hero, "is-pop", 160);
+    };
+
+    const fly = (now: number, at: Vec) => {
+      if (!flight) return;
+      const t = Math.max(0, now - flight.at);
+      const { x: fromX } = flight.from;
+      // Held under the band's top edge, which would cut the grown sword off.
+      const fromY = Math.max(flight.from.y - PICKUP.hop, SWORD_HALF * PICKUP.grow + 8);
+      let x = fromX;
+      let y = fromY;
+      let wide = PICKUP.grow;
+      let tall = PICKUP.grow;
+      let turn = Math.PI;
+      if (t < PICKUP.hopMs + PICKUP.hangMs) {
+        const k = Math.min(1, t / PICKUP.hopMs);
+        const out = 1 - (1 - k) ** 2;
+        const size = 1 + (PICKUP.grow - 1) * out;
+        const squash = k < PICKUP.squash
+          ? Math.sin((k / PICKUP.squash) * Math.PI) * 0.18
+          : -Math.sin(((k - PICKUP.squash) / (1 - PICKUP.squash)) * Math.PI) * 0.1;
+        y = flight.from.y + (fromY - flight.from.y) * out;
+        wide = size * (1 + squash);
+        tall = size * (1 - squash);
+      } else {
+        const k = Math.min(1, (t - PICKUP.hopMs - PICKUP.hangMs) / PICKUP.flyMs);
+        const u = k * k;
+        const dx = at.x + HAND.x - fromX;
+        const dy = at.y + HAND.y + SWORD.orbit + SWORD_MIDDLE - fromY;
+        if (k >= 1) return land(at, Math.sign(dx) || -1);
+        const bow = Math.sin(u * Math.PI) * PICKUP.arc;
+        x = fromX + dx * u - dy * bow;
+        y = fromY + dy * u + dx * bow;
+        wide = tall = PICKUP.grow + (1 - PICKUP.grow) * u;
+        turn += Math.PI * 2 * u;
+      }
+      sword.style.transform =
+        `translate(${x - at.x - HAND.x}px, ${y - at.y - HAND.y}px) rotate(${turn}rad) scale(${wide}, ${tall}) translate(-50%, -50%)`;
+    };
+
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - then) / 1000);
       then = now;
 
       if (live) {
         const at = seat();
+        fly(now, at);
         if (armed) {
           if (jumped) {
             swing.rebase(at.x + HAND.x, at.y + HAND.y);
@@ -527,23 +618,28 @@ export function SwordPlay() {
       scope.classList.remove("is-swordplay-live");
     };
     const take = (e: PointerEvent) => {
-      if (armed || e.button !== 0) return;
+      if (armed || flight || e.button !== 0) return;
       e.preventDefault();
-      armed = true;
-      collect();
-      measure();
-      swing.reset();
-      last = null;
-      root.classList.add("is-armed");
+      root.classList.add("is-taking");
       scope.classList.add("is-swordplay-armed");
       hero.classList.remove("is-pointer");
       if (e.pointerType !== "mouse") {
         point(e);
         wake();
       }
-      const o = origin();
-      const box = boxOf(planted, o);
-      star((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+      const box = boxOf(planted, origin());
+      const x = box.left + (box.right - box.left) * PLANTED_SWORD.x;
+      flight = { at: performance.now(), from: { x, y: box.top + (box.bottom - box.top) * PLANTED_SWORD.y } };
+      fly(flight.at, seat());
+      ring(x, box.bottom - 10);
+      scatter(x, box.bottom - 10, SPARKS, 18, () => {
+        const a = rand(0, Math.PI * 2);
+        const speed = rand(60, 230);
+        return { x: Math.cos(a) * speed, y: Math.sin(a) * speed - 120 };
+      }, () => rand(0.34, 0.5));
+      scatter(x, box.bottom - 8, DIRT, 7, () => ({ x: rand(-170, 170), y: -rand(140, 330) }), () => rand(0.5, 0.8));
+      flash(hero, "is-pop", 160);
+      run();
     };
 
     const resized = new ResizeObserver(measure);
@@ -581,7 +677,7 @@ export function SwordPlay() {
       fx.replaceChildren();
       video?.removeAttribute("controlslist");
       video?.removeAttribute("disablepictureinpicture");
-      root.classList.remove("is-live", "is-armed");
+      root.classList.remove("is-live", "is-armed", "is-taking");
       scope.classList.remove("is-swordplay-live", "is-swordplay-armed");
     };
   }, []);

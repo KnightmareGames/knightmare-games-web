@@ -45,6 +45,12 @@ export class Swing {
     this.frameY = pivotY;
   }
 
+  // Sets the blade moving while the hand is still, for a sword that arrives with some swing in it.
+  shove(velX: number, velY: number): void {
+    this.velX += velX;
+    this.velY += velY;
+  }
+
   // Fixed 60 Hz steps along the frame's path, so the swing feels the same at any refresh rate.
   update(pivotX: number, pivotY: number, dt: number, steps: Pose[]): Pose {
     steps.length = 0;

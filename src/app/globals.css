@@ -372,6 +372,10 @@ h3 { font: 700 24px/1.2 var(--label); letter-spacing: .01em; }
   -webkit-tap-highlight-color: transparent;
 }
 .swordplay.is-armed .swordplay__planted { display: none; }
+.swordplay.is-taking .swordplay__planted { pointer-events: none; }
+/* The sword has left: only the dirt it stood in stays, and settles. */
+.swordplay.is-taking .swordplay__planted img { clip-path: inset(74% 0 0 0); transform-origin: 50% 100%; animation: swordplay-settle .4s ease-in forwards; }
+.swordplay.is-taking .swordplay__planted .swordplay__mark { animation: swordplay-mark-out .13s ease-out forwards; }
 .swordplay__mark { position: absolute; inset: -5px; opacity: 0; pointer-events: none; }
 .swordplay.is-live .swordplay__mark { opacity: 1; animation: swordplay-mark-in .13s cubic-bezier(.33, 1, .68, 1) backwards, swordplay-mark-breath 1s linear .13s infinite; }
 .swordplay__mark svg { position: absolute; }
@@ -385,9 +389,10 @@ h3 { font: 700 24px/1.2 var(--label); letter-spacing: .01em; }
 .swordplay.is-live .swordplay__hero { visibility: visible; }
 .swordplay__hero img { position: absolute; max-width: none; }
 .swordplay__sword { display: none; left: 19.25px; top: 23.16px; width: 32px; transform-origin: 0 0; }
-.swordplay.is-armed .swordplay__sword { display: block; }
+.swordplay.is-taking .swordplay__sword, .swordplay.is-armed .swordplay__sword { display: block; }
 .swordplay__arrow { left: 0; top: 0; width: 38.5px; transform-origin: 19.25px 23.16px; transition: transform .11s, opacity .11s; }
 .swordplay__pointer { left: -7.5px; top: -.2px; width: 38.5px; transform-origin: 7.5px .2px; transform: scale(.4); opacity: 0; transition: transform .11s, opacity .11s; }
+.swordplay__hero.is-pop .swordplay__arrow { animation: swordplay-pop .16s linear; }
 .swordplay__hero.is-pointer .swordplay__arrow { transform: scale(.4); opacity: 0; }
 .swordplay__hero.is-pointer .swordplay__pointer { transform: none; opacity: 1; transition: transform .23s cubic-bezier(.34, 2.33, .64, 1), opacity .11s; }
 
@@ -404,6 +409,14 @@ h3 { font: 700 24px/1.2 var(--label); letter-spacing: .01em; }
   animation: swordplay-damage .9s ease-out forwards;
 }
 .swordplay__damage--crit { font-size: 38px; color: var(--or); }
+.swordplay__ring { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2.5px solid var(--or); border-radius: 50%; animation: swordplay-ring .24s linear forwards; }
+.swordplay__gain {
+  position: absolute; display: flex; align-items: center; gap: 5px; white-space: nowrap;
+  font: 900 20px/1 var(--label); color: var(--or);
+  -webkit-text-stroke: 5px var(--sable); paint-order: stroke fill;
+  animation: swordplay-gain 1.4s linear forwards;
+}
+.swordplay__gain img { height: 26px; width: auto; transform: rotate(35deg); }
 
 .is-sp-hit { filter: brightness(0) invert(1); }
 .is-sp-struck { animation: swordplay-struck .26s ease-out; }
@@ -413,6 +426,15 @@ h3 { font: 700 24px/1.2 var(--label); letter-spacing: .01em; }
 
 @keyframes swordplay-mark-in { from { inset: -15px; opacity: 0; } }
 @keyframes swordplay-mark-breath { 0%, 100% { inset: -5px; } 25% { inset: -6.5px; } 75% { inset: -3.5px; } }
+@keyframes swordplay-mark-out { to { inset: -18px; opacity: 0; } }
+@keyframes swordplay-settle { 60% { opacity: 1; } to { transform: scaleY(.4); opacity: 0; } }
+@keyframes swordplay-pop { from { transform: scale(1.6); } }
+@keyframes swordplay-ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes swordplay-gain {
+  0% { transform: translate(-50%, -50%); animation-timing-function: cubic-bezier(.33, 1, .68, 1); }
+  64% { opacity: 1; }
+  100% { transform: translate(-50%, calc(-50% - 20px)); opacity: 0; }
+}
 @keyframes swordplay-star {
   from { transform: rotate(var(--turn)) scale(.35); }
   to { transform: rotate(var(--turn)) scale(1.1); opacity: 0; }
