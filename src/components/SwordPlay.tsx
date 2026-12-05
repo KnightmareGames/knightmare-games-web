@@ -31,6 +31,9 @@ const SWORD_MIDDLE = SWORD_HALF - SWORD.grip;
 const PLANTED_SWORD = { x: 0.48, y: 0.44 };
 // Under half the strike speed, which is all the blade's inner end needs, so the sword swings into the hand without hitting anything.
 const ARRIVAL_SWING = 250;
+// The touch grab area sits this far under the hand, so it covers the arrow and the top of the hanging sword.
+const GRIP_DROP = 34;
+const TAP = { slop: 10, ms: 400 };
 const SPARKS = ["var(--or)", "#f5a03c", "var(--argent)"];
 const DIRT = ["#8d6242", "#684931", "var(--sable)"];
 
@@ -89,6 +92,7 @@ export function SwordPlay() {
     const sword = root.querySelector<HTMLElement>(".swordplay__sword")!;
     const fx = root.querySelector<HTMLElement>(".swordplay__fx")!;
     const planted = root.querySelector<HTMLElement>(".swordplay__planted")!;
+    const grip = root.querySelector<HTMLElement>(".swordplay__grip")!;
 
     fx.inert = true;
     const swing = new Swing(SWORD.len, SWORD.gravity, SWORD.damp);
@@ -104,6 +108,8 @@ export function SwordPlay() {
     let live = false;
     let armed = false;
     let flight: { at: number; from: Vec } | null = null;
+    let settling = 0;
+    let held: { id: number; dx: number; dy: number; x: number; y: number; at: number; moved: boolean } | null = null;
     let jumped = false;
     let onScreen = true;
     let frame = 0;
@@ -485,6 +491,7 @@ export function SwordPlay() {
       const x = pointer.x - o.x;
       const y = pointer.y - o.y;
       hero.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      grip.style.transform = `translate3d(${x + HAND.x}px, ${y + HAND.y + GRIP_DROP}px, 0)`;
       return { x, y };
     };
 
@@ -580,6 +587,15 @@ export function SwordPlay() {
     };
 
     const point = (e: PointerEvent) => {
+      if (held) {
+        if (e.pointerId !== held.id) return;
+        // The arrow keeps its distance from the finger that grabbed it, and stays in the band, where it can be seen.
+        const box = scope.getBoundingClientRect();
+        pointer.x = clamp(e.clientX + held.dx, box.left, box.right - HAND.x);
+        pointer.y = clamp(e.clientY + held.dy, box.top, box.bottom - HAND.y);
+        if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > TAP.slop) held.moved = true;
+        return;
+      }
       pointer.x = e.clientX;
       pointer.y = e.clientY;
       const over = e.pointerType === "mouse" && e.target instanceof Element && e.target.closest(CLICKABLE);
@@ -595,6 +611,7 @@ export function SwordPlay() {
     };
     const enter = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      root.classList.remove("is-touch");
       // Chrome's overflow button keeps the system cursor and can't be styled, so its menu is emptied to hide it.
       video?.setAttribute("controlslist", "nodownload noplaybackrate noremoteplayback");
       video?.setAttribute("disablepictureinpicture", "");
@@ -606,10 +623,18 @@ export function SwordPlay() {
     };
     // A finger has no hover: the arrow stays where it last touched, and scrolling the page under it swings the sword.
     const touch = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" || !armed) return;
+      if (e.pointerType === "mouse" || !armed || held) return;
+      // The arrow jumps under this finger, and the grab area with it, which would then take the tap meant for what was touched.
+      window.clearTimeout(settling);
+      root.classList.add("is-touch", "is-tapping");
       point(e);
       jumped = true;
       wake();
+    };
+    const lift = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      window.clearTimeout(settling);
+      settling = window.setTimeout(() => root.classList.remove("is-tapping"), TAP.ms);
     };
     const leave = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
@@ -617,6 +642,32 @@ export function SwordPlay() {
       root.classList.remove("is-live");
       scope.classList.remove("is-swordplay-live");
     };
+    // A finger that goes down on the arrow or the sword holds it: the grab area's `touch-action: none` stops the page scrolling under that touch.
+    const hold = (e: PointerEvent, moved: boolean) => {
+      held = { id: e.pointerId, dx: pointer.x - e.clientX, dy: pointer.y - e.clientY, x: e.clientX, y: e.clientY, at: e.timeStamp, moved };
+      grip.setPointerCapture(e.pointerId);
+    };
+    const grab = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || held) return;
+      e.stopPropagation();
+      hold(e, false);
+      flash(hero, "is-pop", 160);
+      wake();
+    };
+    // The grab area covers whatever the arrow is over, so a tap on it is passed on.
+    const release = (e: PointerEvent) => {
+      if (e.pointerId !== held?.id) return;
+      const tapped = e.type === "pointerup" && !held.moved && e.timeStamp - held.at < TAP.ms;
+      held = null;
+      if (!tapped) return;
+      grip.style.pointerEvents = "none";
+      const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("a, button, video");
+      grip.style.pointerEvents = "";
+      if (!(under instanceof HTMLVideoElement)) under?.click();
+      else if (under.paused) void under.play();
+      else under.pause();
+    };
+    const still = (e: Event) => e.preventDefault();
     const take = (e: PointerEvent) => {
       if (armed || flight || e.button !== 0) return;
       e.preventDefault();
@@ -625,6 +676,8 @@ export function SwordPlay() {
       hero.classList.remove("is-pointer");
       if (e.pointerType !== "mouse") {
         point(e);
+        root.classList.add("is-touch");
+        hold(e, true);
         wake();
       }
       const box = boxOf(planted, origin());
@@ -654,7 +707,14 @@ export function SwordPlay() {
     scope.addEventListener("pointerenter", enter);
     scope.addEventListener("pointermove", point);
     scope.addEventListener("pointerleave", leave);
+    scope.addEventListener("pointerup", lift);
+    scope.addEventListener("pointercancel", lift);
     planted.addEventListener("pointerdown", take);
+    grip.addEventListener("pointerdown", grab);
+    grip.addEventListener("pointerup", release);
+    grip.addEventListener("pointercancel", release);
+    grip.addEventListener("touchstart", still, { passive: false });
+    grip.addEventListener("contextmenu", still);
 
     return () => {
       resized.disconnect();
@@ -663,7 +723,15 @@ export function SwordPlay() {
       scope.removeEventListener("pointerenter", enter);
       scope.removeEventListener("pointermove", point);
       scope.removeEventListener("pointerleave", leave);
+      scope.removeEventListener("pointerup", lift);
+      scope.removeEventListener("pointercancel", lift);
+      window.clearTimeout(settling);
       planted.removeEventListener("pointerdown", take);
+      grip.removeEventListener("pointerdown", grab);
+      grip.removeEventListener("pointerup", release);
+      grip.removeEventListener("pointercancel", release);
+      grip.removeEventListener("touchstart", still);
+      grip.removeEventListener("contextmenu", still);
       cancelAnimationFrame(frame);
       for (const id of timers) clearTimeout(id);
       for (const x of boxes) {
@@ -677,7 +745,7 @@ export function SwordPlay() {
       fx.replaceChildren();
       video?.removeAttribute("controlslist");
       video?.removeAttribute("disablepictureinpicture");
-      root.classList.remove("is-live", "is-armed", "is-taking");
+      root.classList.remove("is-live", "is-armed", "is-taking", "is-touch", "is-tapping");
       scope.classList.remove("is-swordplay-live", "is-swordplay-armed");
     };
   }, []);
@@ -701,6 +769,7 @@ export function SwordPlay() {
         <img className="swordplay__arrow" src={`${ART}/cursor.webp`} alt="" width={39} height={46} />
         <img className="swordplay__pointer" src={`${ART}/pointer.webp`} alt="" width={39} height={47} />
       </div>
+      <div className="swordplay__grip" />
     </div>
   );
 }

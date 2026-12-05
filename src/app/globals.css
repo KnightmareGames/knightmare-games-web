@@ -369,7 +369,7 @@ h3 { font: 700 24px/1.2 var(--label); letter-spacing: .01em; }
 .swordplay__planted {
   display: none; position: absolute; top: max(var(--s2), calc(var(--band-pad) - 48px));
   right: max(8%, calc((100% - var(--max)) / 2 + 96px)); width: 62px; pointer-events: auto;
-  -webkit-tap-highlight-color: transparent;
+  -webkit-tap-highlight-color: transparent; touch-action: none;
 }
 .swordplay.is-armed .swordplay__planted { display: none; }
 .swordplay.is-taking .swordplay__planted { pointer-events: none; }
@@ -384,7 +384,9 @@ h3 { font: 700 24px/1.2 var(--label); letter-spacing: .01em; }
 .swordplay__mark svg:nth-child(3) { left: -4px; bottom: -4px; transform: scaleY(-1); }
 .swordplay__mark svg:nth-child(4) { right: -4px; bottom: -4px; transform: scale(-1); }
 
-.swordplay__fx, .swordplay__hero { position: absolute; left: 0; top: 0; }
+.swordplay__fx, .swordplay__hero, .swordplay__grip { position: absolute; left: 0; top: 0; }
+.swordplay__grip { width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.swordplay.is-armed.is-touch:not(.is-tapping) .swordplay__grip { pointer-events: auto; }
 .swordplay__hero { visibility: hidden; will-change: transform; }
 .swordplay.is-live .swordplay__hero { visibility: visible; }
 .swordplay__hero img { position: absolute; max-width: none; }
