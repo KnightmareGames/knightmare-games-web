@@ -9,7 +9,8 @@ const PLAYABLE = "(prefers-reduced-motion: no-preference)";
 // What the sword can break inside the section it is placed in.
 const TEXT = "h2, .lede";
 const BOXES = ".btn, .status, .trailer__video";
-const CLICKABLE = "a, button, video, .swordplay__planted";
+const CTA = "a, button, video";
+const CLICKABLE = `${CTA}, .swordplay__planted`;
 
 // The numbers below are the game's own (gearSwing.ts, blades.ts, MELEE, the worn sword), in its arrow units.
 const HAND = { x: 11 * CURSOR_SCALE, y: 13.233 * CURSOR_SCALE };
@@ -17,6 +18,9 @@ const SWORD = { len: 68, gravity: 1250, damp: 2.6, orbit: 26 * CURSOR_SCALE, gri
 const BLADE = { from: 46 * CURSOR_SCALE, to: 61.94 * CURSOR_SCALE + 10, radius: 6.02 * CURSOR_SCALE };
 const STRIKE = { speed: 850, innerShare: 0.5, cooldownMs: 320, damage: 30, critChance: 0.05, critDamage: 1.5 };
 const RESPAWN_MS = 2600;
+// The site's own rule on top of the game's speed gate, so pointing at a button never breaks it: a moved cursor whips the
+// sword as fast as a swing does. Text needs a hand that has travelled; a box needs one that has doubled back or circled.
+const MOMENTUM = { windowMs: 400, travel: 120, swing: 200, straight: 0.6, carryMs: 500 };
 // The game's pick-up (pickupFlight.ts): the piece hops off the ground, hangs a beat, and is thrown home. Here home is the hand.
 const PICKUP = { hopMs: 160, hop: 30, grow: 1.6, squash: 0.25, hangMs: 60, flyMs: 360, arc: 0.2 };
 const GAIN = "+1 Worn Sword";
@@ -33,7 +37,7 @@ const PLANTED_SWORD = { x: 0.48, y: 0.44 };
 const ARRIVAL_SWING = 250;
 // The touch grab area sits this far under the hand, so it covers the arrow and the top of the hanging sword.
 const GRIP_DROP = 34;
-const TAP = { slop: 10, ms: 400 };
+const TAP_SLOP = 10;
 const SPARKS = ["var(--or)", "#f5a03c", "var(--argent)"];
 const DIRT = ["#8d6242", "#684931", "var(--sable)"];
 
@@ -108,8 +112,12 @@ export function SwordPlay() {
     let live = false;
     let armed = false;
     let flight: { at: number; from: Vec } | null = null;
-    let settling = 0;
-    let held: { id: number; dx: number; dy: number; x: number; y: number; at: number; moved: boolean } | null = null;
+    let tap: { id: number; x: number; y: number } | null = null;
+    let pinned: Vec | null = null;
+    const trail: { t: number; x: number; y: number; run: number }[] = [];
+    let moving = false;
+    let woundUntil = 0;
+    let held: { id: number; dx: number; dy: number; x: number; y: number; moved: boolean } | null = null;
     let jumped = false;
     let onScreen = true;
     let frame = 0;
@@ -423,12 +431,12 @@ export function SwordPlay() {
         for (const g of t.glyphs) {
           if (g.gone) continue;
           const along = firstTouch(b.ax, b.ay, b.bx, b.by, g.x, g.y, g.r + BLADE.radius);
-          if (along !== null && lands(to.headSpeed, along)) knock(t, g, speedAt(along), now);
+          if (along !== null && moving && lands(to.headSpeed, along)) knock(t, g, speedAt(along), now);
         }
       }
 
       for (const x of boxes) {
-        if (x.downUntil || now < x.readyAt) continue;
+        if (x.downUntil || now < x.readyAt || now >= woundUntil) continue;
         const along = firstEntry(b.ax, b.ay, b.bx, b.by, x.rect, BLADE.radius);
         if (along === null || !lands(to.headSpeed, along)) continue;
         const at = pointAt(along);
@@ -486,8 +494,22 @@ export function SwordPlay() {
       return pending;
     };
 
+    const follow = (x: number, y: number, now: number) => {
+      const prev = trail[trail.length - 1];
+      if (prev && now - prev.t > 100) trail.length = 0;
+      trail.push({ t: now, x, y, run: trail.length ? prev.run + Math.hypot(x - prev.x, y - prev.y) : 0 });
+      while (trail.length > 1 && now - trail[1].t >= MOMENTUM.windowMs) trail.shift();
+      const run = trail[trail.length - 1].run - trail[0].run;
+      moving = run >= MOMENTUM.travel;
+      if (run >= MOMENTUM.swing && Math.hypot(x - trail[0].x, y - trail[0].y) <= run * MOMENTUM.straight) woundUntil = now + MOMENTUM.carryMs;
+    };
+
     const seat = () => {
       const o = origin();
+      if (pinned) {
+        pointer.x = o.x + pinned.x;
+        pointer.y = o.y + pinned.y;
+      }
       const x = pointer.x - o.x;
       const y = pointer.y - o.y;
       hero.style.transform = `translate3d(${x}px, ${y}px, 0)`;
@@ -562,7 +584,9 @@ export function SwordPlay() {
             swing.rebase(at.x + HAND.x, at.y + HAND.y);
             last = null;
             jumped = false;
+            trail.length = 0;
           }
+          follow(at.x, at.y, now);
           const pose = swing.update(at.x + HAND.x, at.y + HAND.y, dt, steps);
           for (const step of steps) {
             strike(last, step, now);
@@ -586,20 +610,25 @@ export function SwordPlay() {
       frame = requestAnimationFrame(tick);
     };
 
+    // A finger leaves the arrow in the band, where it scrolls with the page: a scroll is not a swing.
+    const put = (e: PointerEvent, x: number, y: number) => {
+      const o = origin();
+      pointer.x = x;
+      pointer.y = y;
+      pinned = e.pointerType === "mouse" ? null : { x: x - o.x, y: y - o.y };
+    };
     const point = (e: PointerEvent) => {
-      if (held) {
-        if (e.pointerId !== held.id) return;
-        // The arrow keeps its distance from the finger that grabbed it, and stays in the band, where it can be seen.
-        const box = scope.getBoundingClientRect();
-        pointer.x = clamp(e.clientX + held.dx, box.left, box.right - HAND.x);
-        pointer.y = clamp(e.clientY + held.dy, box.top, box.bottom - HAND.y);
-        if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > TAP.slop) held.moved = true;
+      if (e.pointerType === "mouse") {
+        put(e, e.clientX, e.clientY);
+        hero.classList.toggle("is-pointer", Boolean(e.target instanceof Element && e.target.closest(CLICKABLE)));
         return;
       }
-      pointer.x = e.clientX;
-      pointer.y = e.clientY;
-      const over = e.pointerType === "mouse" && e.target instanceof Element && e.target.closest(CLICKABLE);
-      hero.classList.toggle("is-pointer", Boolean(over));
+      // A finger moves the arrow only while it holds it; every other touch is the page's.
+      if (e.pointerId !== held?.id) return;
+      // The arrow keeps its distance from the finger that grabbed it, and stays in the band, where it can be seen.
+      const box = scope.getBoundingClientRect();
+      put(e, clamp(e.clientX + held.dx, box.left, box.right - HAND.x), clamp(e.clientY + held.dy, box.top, box.bottom - HAND.y));
+      if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > TAP_SLOP) held.moved = true;
     };
     const video = scope.querySelector("video");
     const wake = () => {
@@ -621,20 +650,19 @@ export function SwordPlay() {
       last = null;
       wake();
     };
-    // A finger has no hover: the arrow stays where it last touched, and scrolling the page under it swings the sword.
+    // A tap on bare ground brings the arrow over. One on a link, a button or the trailer is for that, and the sword stays out of it.
     const touch = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" || !armed || held) return;
-      // The arrow jumps under this finger, and the grab area with it, which would then take the tap meant for what was touched.
-      window.clearTimeout(settling);
-      root.classList.add("is-touch", "is-tapping");
-      point(e);
-      jumped = true;
-      wake();
+      const bare = e.pointerType !== "mouse" && armed && !held && !(e.target instanceof Element && e.target.closest(CTA));
+      tap = bare ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
     };
     const lift = (e: PointerEvent) => {
-      if (e.pointerType === "mouse") return;
-      window.clearTimeout(settling);
-      settling = window.setTimeout(() => root.classList.remove("is-tapping"), TAP.ms);
+      const here = e.type === "pointerup" && e.pointerId === tap?.id && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= TAP_SLOP;
+      tap = null;
+      if (!here) return;
+      root.classList.add("is-touch");
+      put(e, e.clientX, e.clientY);
+      jumped = true;
+      wake();
     };
     const leave = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
@@ -644,7 +672,7 @@ export function SwordPlay() {
     };
     // A finger that goes down on the arrow or the sword holds it: the grab area's `touch-action: none` stops the page scrolling under that touch.
     const hold = (e: PointerEvent, moved: boolean) => {
-      held = { id: e.pointerId, dx: pointer.x - e.clientX, dy: pointer.y - e.clientY, x: e.clientX, y: e.clientY, at: e.timeStamp, moved };
+      held = { id: e.pointerId, dx: pointer.x - e.clientX, dy: pointer.y - e.clientY, x: e.clientX, y: e.clientY, moved };
       grip.setPointerCapture(e.pointerId);
     };
     const grab = (e: PointerEvent) => {
@@ -657,11 +685,11 @@ export function SwordPlay() {
     // The grab area covers whatever the arrow is over, so a tap on it is passed on.
     const release = (e: PointerEvent) => {
       if (e.pointerId !== held?.id) return;
-      const tapped = e.type === "pointerup" && !held.moved && e.timeStamp - held.at < TAP.ms;
+      const tapped = e.type === "pointerup" && !held.moved;
       held = null;
       if (!tapped) return;
       grip.style.pointerEvents = "none";
-      const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("a, button, video");
+      const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(CTA);
       grip.style.pointerEvents = "";
       if (!(under instanceof HTMLVideoElement)) under?.click();
       else if (under.paused) void under.play();
@@ -675,7 +703,7 @@ export function SwordPlay() {
       scope.classList.add("is-swordplay-armed");
       hero.classList.remove("is-pointer");
       if (e.pointerType !== "mouse") {
-        point(e);
+        put(e, e.clientX, e.clientY);
         root.classList.add("is-touch");
         hold(e, true);
         wake();
@@ -725,7 +753,6 @@ export function SwordPlay() {
       scope.removeEventListener("pointerleave", leave);
       scope.removeEventListener("pointerup", lift);
       scope.removeEventListener("pointercancel", lift);
-      window.clearTimeout(settling);
       planted.removeEventListener("pointerdown", take);
       grip.removeEventListener("pointerdown", grab);
       grip.removeEventListener("pointerup", release);
@@ -745,7 +772,7 @@ export function SwordPlay() {
       fx.replaceChildren();
       video?.removeAttribute("controlslist");
       video?.removeAttribute("disablepictureinpicture");
-      root.classList.remove("is-live", "is-armed", "is-taking", "is-touch", "is-tapping");
+      root.classList.remove("is-live", "is-armed", "is-taking", "is-touch");
       scope.classList.remove("is-swordplay-live", "is-swordplay-armed");
     };
   }, []);
