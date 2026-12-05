@@ -320,7 +320,6 @@ h3 { font: 700 24px/1.2 var(--label); letter-spacing: .01em; }
   .brand__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav { gap: var(--s2); margin-right: 5px; }
   .site-header .wrap { width: calc(100% - 24px); }
-  .pennant--about { display: none; }
   .site-footer__navs { align-items: flex-start; }
   .pennant a span { font-size: 14px; letter-spacing: .08em; min-height: 42px; padding: 2px 22px 0 11px; }
   .brand img { width: 44px; }
@@ -459,6 +458,11 @@ h3 { font: 700 24px/1.2 var(--label); letter-spacing: .01em; }
 }
 @media (max-width: 600px) {
   .swordplay__planted { width: 52px; top: var(--s4); right: var(--s5); }
+}
+/* The three pennants need 354px; the narrowest phones are 320. */
+@media (max-width: 359px) {
+  .nav { gap: 2px; }
+  .pennant a span { letter-spacing: .04em; padding: 2px 18px 0 7px; }
 }
 @media (hover: none) {
   .swordplay__mark { opacity: 1; animation: swordplay-mark-breath 1s linear infinite; }
