@@ -76,7 +76,7 @@ export function storeLink(href: string, placement: "home" | "game_page" | "press
   if (!href.startsWith("https://store.steampowered.com/app/")) return href;
   return `${href}?utm_source=knightmare.games&utm_medium=website&utm_campaign=${placement}`;
 }
-const LC4A_SITE = "https://www.lc4a.com/";
+const LC4A_STORE = "https://www.thegamecrafter.com/games/last-call-for-alcohol1";
 
 const CQ_PRESS = "/assets/press/cursor-quest";
 const CQ_IMG = "/assets/img/cursor-quest";
@@ -217,7 +217,7 @@ export const games: Game[] = [
     ],
     tags: ["Tabletop", "3 to 12 players", "21+"],
     art: { src: "/assets/img/lc4a/deck-and-box.webp", alt: "Last Call for Alcohol deck and box", fit: "contain", background: "#e8ac1c" },
-    primaryLink: { label: "Visit lc4a.com", href: LC4A_SITE },
+    primaryLink: { label: "Buy on The Game Crafter", href: LC4A_STORE },
     facts: [
       { label: "Publisher", value: "Knightmare Games, Limited" },
       { label: "Type", value: "Tabletop card game" },
@@ -225,7 +225,7 @@ export const games: Game[] = [
       { label: "Age", value: "21+" },
       { label: "Play time", value: "About 10 minutes" },
       { label: "Graphic art", value: "WizardPistol" },
-      { label: "Web", value: "lc4a.com", href: LC4A_SITE },
+      { label: "Store", value: "The Game Crafter", href: LC4A_STORE },
     ],
     featuresHeading: "How it plays",
     features: [
